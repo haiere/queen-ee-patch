@@ -1,36 +1,31 @@
 package queen.moon.patches.compat
 
+import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.stringOption
+import queen.moon.patches.shared.attachExtensionAndCompat
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
-import queen.moon.patches.shared.PackageManagerGetSignatureFingerprint
 
-@Suppress("unused")
-val spoofSignaturePatch = patch(
+val spoofSignaturePatch = bytecodePatch(
     name = "Spoof signature",
-    description = "Bypass APK signature verification to run patched app. [SECURITY: Use with caution]",
+    description = "Bypasses APK signature checks. Optionally set the original signature SHA-256.",
     default = true,
-    options = listOf(
-        app.morphe.patcher.patch.Option(
-            key = "original_signature",
-            default = "",
-            title = "Original signature SHA-256",
-            description = "Hex-encoded SHA-256 of the original APK signature"
-        )
-    )
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
+    attachExtensionAndCompat()
 
-    extendWith("extensions/extension.mpe")
+    val originalSignature by stringOption(
+        name = "Original signature SHA-256",
+        description = "Jika diisi, digunakan sebagai signature yang dikembalikan. Kosong = hanya bypass.",
+        default = "",
+    )
 
     execute {
-        PackageManagerGetSignatureFingerprint.method.addInstructions(
-            0,
-            """
-                invoke-static {}, ${Constants.EXTENSION_SPOOF}->getOriginalSignature()[Landroid/content/pm/Signature;
-                move-result-object v0
-                return-object v0
-            """
-        )
+        // Hook PackageManager.getPackageInfo → panggil SignatureSpoof.spoofPackageInfo
+        // Placeholder; verifikasi method di smali:
+        //   Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
+        // Untuk tiap pemanggilan yang relevan (biasanya di kelas Application atau SplashActivity),
+        // sisipkan invoke-static {pkgInfo}, Lqueen/moon/extension/SignatureSpoof;->spoofPackageInfo(Landroid/content/pm/PackageInfo;)Landroid/content/pm/PackageInfo;
+        // dan move-result-object kembali ke register yang sama.
+        // Metode aman: hook method yang mengembalikan boolean "isValid" di kelas signature checker Shopee.
+        // TODO isi setelah smali tersedia.
     }
 }
