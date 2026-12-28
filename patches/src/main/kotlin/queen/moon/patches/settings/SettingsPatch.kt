@@ -1,5 +1,6 @@
 package queen.moon.patches.settings
 
+import app.morphe.patcher.Fingerprint
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.patch.patch
 import queen.moon.patches.shared.Constants
@@ -11,20 +12,14 @@ val settingsPatch = patch(
     default = true
 ) {
     compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-
     extendWith("extensions/extension.mpe")
-
     execute {
-        // Hook into Shopee settings activity
         Fingerprint(
             definingClass = ":com/shopee/",
             name = "onCreate",
             parameters = listOf("Landroid/os/Bundle;")
-        ).method.addInstructions(
-            0,
-            """
-                invoke-static {p0}, ${Constants.EXTENSION_SETTINGS}->injectSettingsMenu(Landroid/app/Activity;)V
-            """
-        )
+        ).method.addInstructions(0, """
+            invoke-static {p0}, ${Constants.EXTENSION_SETTINGS}->injectSettingsMenu(Landroid/app/Activity;)V
+        """)
     }
 }
