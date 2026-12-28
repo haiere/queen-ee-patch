@@ -1,31 +1,20 @@
 package queen.moon.patches.hide
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
-import queen.moon.patches.shared.ShopeeLiveTabFingerprint
+import app.morphe.patcher.patch.bytecodePatch
+import queen.moon.patches.shared.LiveEntryFingerprint
+import queen.moon.patches.shared.attachExtensionAndCompat
+import queen.moon.patches.shared.installBooleanGuard
 
-@Suppress("unused")
-val hideShopeeLivePatch = patch(
+val hideShopeeLivePatch = bytecodePatch(
     name = "Hide Shopee Live",
-    description = "Hide Shopee Live tab, icons, banners, and all live streaming entries.",
-    default = false
+    description = "Hides Live tab, icons, banners and entry points.",
+    default = true,
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-
-    extendWith("extensions/extension.mpe")
-
+    attachExtensionAndCompat()
     execute {
-        ShopeeLiveTabFingerprint.method.addInstructions(
-            0,
-            """
-                invoke-static {}, ${Constants.EXTENSION_PROMO}->hideLiveTab()Z
-                move-result v0
-                if-eqz v0, :show_live
-                const/16 v0, 0x8
-                return v0
-                :show_live
-            """
+        LiveEntryFingerprint.method.installBooleanGuard(
+            extensionDescriptor = "Lqueen/moon/extension/PrivacyGuard;->shouldHideLive()Z",
+            earlyReturn = "0",
         )
     }
 }

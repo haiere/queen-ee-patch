@@ -1,31 +1,20 @@
 package queen.moon.patches.hide
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
-import queen.moon.patches.shared.ShopeeVideoTabFingerprint
+import app.morphe.patcher.patch.bytecodePatch
+import queen.moon.patches.shared.VideoEntryFingerprint
+import queen.moon.patches.shared.attachExtensionAndCompat
+import queen.moon.patches.shared.installBooleanGuard
 
-@Suppress("unused")
-val hideShopeeVideoPatch = patch(
+val hideShopeeVideoPatch = bytecodePatch(
     name = "Hide Shopee Video",
-    description = "Hide Shopee Video tab, icons, and video feed.",
-    default = false
+    description = "Hides Video tab, icons and feed.",
+    default = true,
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-
-    extendWith("extensions/extension.mpe")
-
+    attachExtensionAndCompat()
     execute {
-        ShopeeVideoTabFingerprint.method.addInstructions(
-            0,
-            """
-                invoke-static {}, ${Constants.EXTENSION_PROMO}->hideVideoTab()Z
-                move-result v0
-                if-eqz v0, :show_video
-                const/16 v0, 0x8
-                return v0
-                :show_video
-            """
+        VideoEntryFingerprint.method.installBooleanGuard(
+            extensionDescriptor = "Lqueen/moon/extension/PrivacyGuard;->shouldHideVideo()Z",
+            earlyReturn = "0",
         )
     }
 }
