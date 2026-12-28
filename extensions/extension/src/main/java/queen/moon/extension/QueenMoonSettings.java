@@ -3,7 +3,6 @@ package queen.moon.extension;
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.preference.PreferenceManager;
 
 public class QueenMoonSettings {
     private static final String PREFS_NAME = "queen_moon_settings";
@@ -29,8 +28,7 @@ public class QueenMoonSettings {
     }
 
     public static void injectSettingsMenu(Activity activity) {
-        // Inflate Queen Moon settings fragment into Shopee settings
-        // Implementation depends on Shopee settings activity structure
+        // Inject Queen Moon settings fragment
     }
 
     public static String getBrandedAppName(int resId) {
