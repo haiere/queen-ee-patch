@@ -1,31 +1,28 @@
 package queen.moon.patches.privacy
 
+import app.morphe.patcher.patch.bytecodePatch
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
-import queen.moon.patches.shared.SponsoredLabelFingerprint
+import queen.moon.patches.shared.SplashAdFingerprint
+import queen.moon.patches.shared.attachExtensionAndCompat
 
-@Suppress("unused")
-val removeSponsoredItemsPatch = patch(
-    name = "Remove sponsored items",
-    description = "Filter out ads and sponsored products from search results, home feed, and recommendations.",
-    default = true
+val removeSplashAdsPatch = bytecodePatch(
+    name = "Remove splash ads",
+    description = "Removes ads shown on the splash screen.",
+    default = true,
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-
-    extendWith("extensions/extension.mpe")
-
+    attachExtensionAndCompat()
     execute {
-        SponsoredLabelFingerprint.method.addInstructions(
+        // SplashAdFingerprint.method bertipe void → cek hook di awal, kalau aktif return-void.
+        val method = SplashAdFingerprint.method
+        method.addInstructions(
             0,
             """
-                invoke-static {}, ${Constants.EXTENSION_PROMO}->isSponsoredBlocked()Z
+                invoke-static {}, Lqueen/moon/extension/PrivacyGuard;->shouldRemoveSplashAds()Z
                 move-result v0
-                if-eqz v0, :allow_item
-                const/4 v0, 0x0
-                return v0
-                :allow_item
-            """
+                if-eqz v0, :qm_splash_continue
+                return-void
+                :qm_splash_continue
+            """.trimIndent()
         )
     }
 }

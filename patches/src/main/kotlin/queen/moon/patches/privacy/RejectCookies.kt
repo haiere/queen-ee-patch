@@ -1,31 +1,20 @@
 package queen.moon.patches.privacy
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
+import app.morphe.patcher.patch.bytecodePatch
+import queen.moon.patches.shared.CookieConsentFingerprint
+import queen.moon.patches.shared.attachExtensionAndCompat
+import queen.moon.patches.shared.installBooleanGuard
 
-@Suppress("unused")
-val rejectCookiesPatch = patch(
+val rejectCookiesPatch = bytecodePatch(
     name = "Reject cookies",
-    description = "Automatically reject cookie consent and tracking preferences.",
-    default = true
+    description = "Automatically rejects cookie/tracking consent.",
+    default = true,
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-
-    extendWith("extensions/extension.mpe")
-
+    attachExtensionAndCompat()
     execute {
-        // Hook WebView cookie manager
-        Fingerprint(
-            definingClass = "Landroid/webkit/CookieManager;",
-            name = "setAcceptCookie",
-            parameters = listOf("Z")
-        ).method.addInstructions(
-            0,
-            """
-                const/4 p1, 0x0
-                invoke-static {}, ${Constants.EXTENSION_PRIVACY}->rejectCookies()V
-            """
+        CookieConsentFingerprint.method.installBooleanGuard(
+            extensionDescriptor = "Lqueen/moon/extension/PrivacyGuard;->shouldRejectCookies()Z",
+            earlyReturn = "0",
         )
     }
 }
