@@ -10,16 +10,16 @@ plugins {
     alias(libs.plugins.animalsniffer)
 }
 
-group = "app.queenmoon.patches"
+group = "queen.moon"
 
 patches {
     about {
         name = "Queen Moon Patch"
-        description = "Patches for Shopee apps. Not affiliated with the official Morphe project."
-        source = "https://github.com/haiere/queen-moon-patch"
+        description = "Privacy-focused patches for Shopee with runtime customization"
+        source = "git@github.com:haiere/queen-moon-patch.git"
         author = "haiere"
-        contact = "na"
-        website = "na"
+        contact = "https://github.com/haiere"
+        website = "https://github.com/haiere/queen-moon-patch"
         license = "GPLv3"
     }
 }
