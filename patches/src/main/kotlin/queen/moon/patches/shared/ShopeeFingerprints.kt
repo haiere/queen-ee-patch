@@ -1,185 +1,248 @@
 package queen.moon.patches.shared
 
 import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.InstructionLocation
-import app.morphe.patcher.literal
-import app.morphe.patcher.methodCall
-import app.morphe.patcher.opcode
-import app.morphe.patcher.string
-import com.android.tools.smali.dexlib2.AccessFlags
-import com.android.tools.smali.dexlib2.Opcode
+import app.morphe.patcher.patch.AccessFlags
 
 /**
- * Fingerprint untuk Shopee yang tahan terhadap obfuscation.
- * Strategi: match berdasarkan string resource, method call ke Android API,
- * dan literal constants yang jarang berubah antar versi/region.
+ * Kumpulan fingerprint bersama untuk semua patch Queen Moon.
+ *
+ * ⚠️ PENTING ⚠️
+ * Semua fingerprint di file ini adalah KERANGKA yang belum diverifikasi.
+ * Nama kelas, method, dan string penanda HARUS disesuaikan dengan output jadx
+ * dari APK Shopee yang Anda targetkan. Strategi:
+ *
+ *  1. Jalankan `jadx -d out shopee.apk` (region ID dulu).
+ *  2. Cari kelas yang cocok dengan pola `strings` di bawah (grep hasil jadx).
+ *  3. Ganti `classFingerprint`/`strings` dengan nilai aktual.
+ *  4. Ulangi untuk region VN/MY/PH/BR. Jika nama kelas berbeda, buat varian
+ *     `...FingerprintBr`, `...FingerprintVn`, dst., lalu gunakan pola
+ *     `targets.forEach { runCatching { ... } }` di patch (lihat FasterAnimations.kt).
+ *
+ * Catatan: `Fingerprint` Morphe mencocokkan berdasarkan kombinasi
+ * returnType + parameters + accessFlags + (opsional) strings.
+ * `strings` adalah daftar string yang HARUS muncul di method (biasanya
+ * log tag, error message, atau konstanta). Semakin spesifik semakin tahan
+ * terhadap perubahan versi, tetapi semakin mudah gagal jika Shopee
+ * mengubah string tsb.
  */
 
-// ========== PRIVACY & ANALYTICS ==========
+// ─────────────────────────────────────────────────────────────────────
+// A. Privasi & Pembersihan
+// ─────────────────────────────────────────────────────────────────────
 
-object FirebaseAnalyticsInitFingerprint : Fingerprint(
-    definingClass = "Lcom/google/firebase/analytics/FirebaseAnalytics;",  // Firebase SDK tidak diobfuscate
-    name = "getInstance",
-    returnType = "Lcom/google/firebase/analytics/FirebaseAnalytics;",
-    parameters = listOf("Landroid/content/Context;"),
-    filters = listOf(
-        methodCall(
-            definingClass = "Lcom/google/firebase/analytics/FirebaseAnalytics;",
-            name = "getInstance"
-        )
-    )
-)
-
-object FirebaseLogEventFingerprint : Fingerprint(
-    definingClass = "Lcom/google/firebase/analytics/FirebaseAnalytics;",
-    name = "logEvent",
-    accessFlags = listOf(AccessFlags.PUBLIC),
-    returnType = "V",
-    parameters = listOf("Ljava/lang/String;", "Landroid/os/Bundle;"),
-    filters = listOf(
-        string("firebase_event"),  // Common Firebase internal string
-        opcode(Opcode.IGET)
-    )
-)
-
-object CrashlyticsInitFingerprint : Fingerprint(
-    definingClass = "Lcom/google/firebase/crashlytics/FirebaseCrashlytics;",
-    name = "getInstance",
-    returnType = "Lcom/google/firebase/crashlytics/FirebaseCrashlytics;",
-    filters = listOf(
-        methodCall(
-            definingClass = "Lcom/google/firebase/crashlytics/FirebaseCrashlytics;",
-            name = "getInstance"
-        )
-    )
-)
-
-object ShopeeTrackerFingerprint : Fingerprint(
-    // Match berdasarkan URL tracking yang umum digunakan Shopee
-    definingClass = ":com/shopee/",  // Package prefix, tahan obfuscation
-    name = "track",  // Method name umum untuk tracking
-    returnType = "V",
-    filters = listOf(
-        string("https://tracking.shopee"),  // Tracking endpoint
-        opcode(Opcode.INVOKE_VIRTUAL)
-    )
-)
-
-// ========== PROMO & ADS ==========
-
-object PromoBannerFingerprint : Fingerprint(
-    definingClass = ":com/shopee/",
-    name = "showBanner",
-    returnType = "V",
-    filters = listOf(
-        string("promo_banner"),
-        string("flash_sale"),
-        opcode(Opcode.IF_EQZ)
-    )
-)
-
-object SponsoredLabelFingerprint : Fingerprint(
-    definingClass = ":com/shopee/",
-    filters = listOf(
-        string("Sponsored"),
-        string("Ad"),
-        opcode(Opcode.INVOKE_VIRTUAL)
-    )
-)
-
-object PopupPromoFingerprint : Fingerprint(
-    definingClass = ":com/shopee/",
-    name = "showPopup",
-    returnType = "V",
-    filters = listOf(
-        string("popup_promo"),
-        string("discount"),
-        opcode(Opcode.NEW_INSTANCE)
-    )
-)
-
-// ========== UI COMPONENTS ==========
-
-object ShopeeLiveTabFingerprint : Fingerprint(
-    definingClass = ":com/shopee/",
-    filters = listOf(
-        string("shopee_live"),
-        string("live_streaming"),
-        opcode(Opcode.SGET)
-    )
-)
-
-object ShopeeVideoTabFingerprint : Fingerprint(
-    definingClass = ":com/shopee/",
-    filters = listOf(
-        string("shopee_video"),
-        string("video_feed"),
-        opcode(Opcode.SGET)
-    )
-)
-
-// ========== SETTINGS & PREFS ==========
-
-object SharedPreferencesEditFingerprint : Fingerprint(
-    definingClass = "Landroid/content/SharedPreferences\$Editor;",
-    name = "putBoolean",
-    returnType = "Landroid/content/SharedPreferences\$Editor;",
-    parameters = listOf("Ljava/lang/String;", "Z"),
-    filters = listOf(
-        methodCall(
-            definingClass = "Landroid/content/SharedPreferences\$Editor;",
-            name = "putBoolean"
-        )
-    )
-)
-
-// ========== SIGNATURE CHECK ==========
-
-object PackageManagerGetSignatureFingerprint : Fingerprint(
-    definingClass = "Landroid/content/pm/PackageManager;",
-    name = "getPackageInfo",
-    returnType = "Landroid/content/pm/PackageInfo;",
-    parameters = listOf("Ljava/lang/String;", "I"),
-    filters = listOf(
-        literal(0x40),  // GET_SIGNATURES flag = 64
-        opcode(Opcode.AND_INT)
-    )
-)
-
-object SignatureVerifyFingerprint : Fingerprint(
-    definingClass = "Ljava/security/Signature;",
-    name = "verify",
+/**
+ * Modul promosi — dipakai [DisablePromotions].
+ * Target: method boolean `isEnabled()` / `shouldShow()` di kelas promo.
+ * Verifikasi: cari di jadx string "promo_module" atau "isPromoEnabled".
+ */
+object PromoModuleFingerprint : Fingerprint(
+    name = "PromoModule",
     returnType = "Z",
-    filters = listOf(
-        methodCall(
-            definingClass = "Ljava/security/Signature;",
-            name = "verify"
-        )
-    )
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("promo_module", "isPromoEnabled"),
 )
 
-// ========== WEBVIEW & THEME ==========
-
-object WebViewSetDarkModeFingerprint : Fingerprint(
-    definingClass = "Landroidx/webkit/WebViewClientCompat;",
-    name = "onPageFinished",
+/**
+ * Tracker analitik inti — dipakai [DisableAnalytics].
+ * Target: method void `track(String)` di tracker Shopee / wrapper Firebase.
+ * Verifikasi: cari di jadx "analytics_track" atau "firebase_analytics".
+ */
+object AnalyticsTrackerFingerprint : Fingerprint(
+    name = "AnalyticsTracker",
     returnType = "V",
-    parameters = listOf("Landroid/webkit/WebView;", "Ljava/lang/String;"),
-    filters = listOf(
-        methodCall(
-            definingClass = "Landroid/webkit/WebView;",
-            name = "evaluateJavascript"
-        )
-    )
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    parameters = listOf("Ljava/lang/String;"),
+    strings = listOf("analytics_track", "firebase_analytics"),
 )
 
-object ForceDarkFingerprint : Fingerprint(
-    definingClass = "Landroid/webkit/WebSettings;",
-    name = "setForceDark",
+/**
+ * Popup promo saat app dibuka — dipakai [RemovePromoPopups].
+ * Target: method boolean `shouldShow()` di kelas PromoPopup / ModalManager.
+ */
+object PromoPopupFingerprint : Fingerprint(
+    name = "PromoPopup",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("show_promo_popup"),
+)
+
+/**
+ * Filter item ads — dipakai [RemoveSponsoredItems].
+ * Target: method boolean `isAd()` di model item feed/search.
+ * Umumnya ada di kelas `ItemCard` / `ProductItem`.
+ */
+object SponsoredItemFingerprint : Fingerprint(
+    name = "SponsoredItem",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("is_ads", "is_sponsored"),
+)
+
+/**
+ * Dialog cookie consent — dipakai [RejectCookies].
+ * Target: method boolean `shouldShow()` di ConsentDialog / GDPR gate.
+ */
+object CookieConsentFingerprint : Fingerprint(
+    name = "CookieConsent",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("cookie_consent", "tracking_consent"),
+)
+
+/**
+ * Saran pencarian — dipakai [HideSearchSuggestions].
+ * Target: method `List getSuggestions(String)` di SearchSuggestionProvider.
+ */
+object SearchSuggestionsFingerprint : Fingerprint(
+    name = "SearchSuggestions",
+    returnType = "Ljava/util/List;",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf("Ljava/lang/String;"),
+    strings = listOf("search_suggestion", "trending_search"),
+)
+
+// ─────────────────────────────────────────────────────────────────────
+// B. Sembunyikan Fitur
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Live entry point — dipakai [HideShopeeLive].
+ * Target: method boolean `isEnabled()` di tab config atau LiveModule.
+ */
+object LiveEntryFingerprint : Fingerprint(
+    name = "LiveEntry",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("shopee_live", "live_tab"),
+)
+
+/**
+ * Video entry point — dipakai [HideShopeeVideo].
+ * Target: method boolean `isEnabled()` di tab config atau VideoModule.
+ */
+object VideoEntryFingerprint : Fingerprint(
+    name = "VideoEntry",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("shopee_video", "video_feed"),
+)
+
+// ─────────────────────────────────────────────────────────────────────
+// D. Kustomisasi UI (bagian non-fingerprint di sini hanya untuk navigasi)
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Coins activity — dipakai [DirectCoinsNav].
+ * Target: method static yang mengembalikan Class activity Coins,
+ * atau factory Intent ke halaman Coins.
+ */
+object CoinsActivityFingerprint : Fingerprint(
+    name = "CoinsActivity",
+    returnType = "Ljava/lang/Class;",
+    accessFlags = listOf(AccessFlags.PUBLIC, AccessFlags.STATIC),
+    parameters = listOf(),
+    strings = listOf("shopee_coins", "coins_activity"),
+)
+
+// ─────────────────────────────────────────────────────────────────────
+// F. Patch Tambahan
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Update gate — dipakai [DisableForceUpdate].
+ * Target: method boolean yang memutuskan apakah update wajib.
+ */
+object ForceUpdateFingerprint : Fingerprint(
+    name = "ForceUpdate",
+    returnType = "Z",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("force_update", "update_gate"),
+)
+
+/**
+ * Splash ads — dipakai [RemoveSplashAds].
+ * Target: method void yang menampilkan splash ad.
+ */
+object SplashAdFingerprint : Fingerprint(
+    name = "SplashAd",
     returnType = "V",
-    parameters = listOf("I"),
-    filters = listOf(
-        literal(2),  // FORCE_DARK_ON
-        opcode(Opcode.INVOKE_VIRTUAL)
-    )
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("splash_ad", "splash_ad_loader"),
+)
+
+/**
+ * "Open in app" banner — dipakai [RemoveOpenInAppBanner].
+ * Target: method void yang menampilkan banner.
+ */
+object OpenInAppBannerFingerprint : Fingerprint(
+    name = "OpenInAppBanner",
+    returnType = "V",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    strings = listOf("open_in_app", "open_in_shopee"),
+)
+
+// ─────────────────────────────────────────────────────────────────────
+// Application.onCreate — dipakai FasterAnimations (multi-region fallback)
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Application.onCreate Shopee — region ID.
+ * Verifikasi nama kelas Application di jadx; contoh:
+ *   com.shopee.app.ShopeeApplication#onCreate()
+ * Jika nama berbeda, tambahkan varian `...Br`, `...Vn`, `...Ph`, `...My`.
+ */
+object ApplicationOnCreateFingerprint : Fingerprint(
+    name = "ShopeeApplication.onCreate",
+    returnType = "V",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    classFingerprint = "Lcom/shopee/app/ShopeeApplication;",
+)
+
+/**
+ * Application.onCreate Shopee — region BR (fallback).
+ * ⚠️ Placeholder: ganti dengan nama kelas aktual setelah jadx.
+ * Jika BR ternyata memakai kelas yang sama dengan ID, hapus object ini
+ * dan hapus dari `targets` di FasterAnimations.kt.
+ */
+object ApplicationOnCreateFingerprintBr : Fingerprint(
+    name = "ShopeeApplicationBr.onCreate",
+    returnType = "V",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    classFingerprint = "Lcom/shopee/br/ShopeeApplication;",
+)
+
+// ─────────────────────────────────────────────────────────────────────
+// MainActivity.onResume — dipakai semua patch di folder automation/
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * MainActivity.onResume Shopee — titik hook bersama untuk automation.
+ * Target: method void `onResume()` tanpa parameter di main activity.
+ *
+ * Jika nama kelas MainActivity berbeda antar region, buat varian:
+ *   - ShopeeMainActivityOnResumeFingerprintVn
+ *   - ShopeeMainActivityOnResumeFingerprintMy
+ *   - ShopeeMainActivityOnResumeFingerprintPh
+ *   - ShopeeMainActivityOnResumeFingerprintBr
+ * lalu ubah kelima patch automation/ menjadi pola `targets.forEach` +
+ * `runCatching` (sama seperti FasterAnimations.kt).
+ */
+object ShopeeMainActivityOnResumeFingerprint : Fingerprint(
+    name = "ShopeeMainActivity.onResume",
+    returnType = "V",
+    accessFlags = listOf(AccessFlags.PUBLIC),
+    parameters = listOf(),
+    // ⚠️ Placeholder: ganti dengan nama kelas MainActivity aktual per region.
+    classFingerprint = "Lcom/shopee/app/MainActivity;",
 )
