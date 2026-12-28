@@ -1,18 +1,19 @@
-rootProject.name = "morphe-patches-template"
-
 pluginManagement {
     repositories {
         gradlePluginPortal()
+        mavenCentral()
+        maven("https://jitpack.io")
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
         google()
     }
 }
 
-plugins {
-    id("software.morphe.patches") version "2.3.1"
-}
+rootProject.name = "queen-moon-patch"
 
-configure<app.morphe.patches.gradle.SettingsExtension> {
-    extensions {
-        proguardFiles(rootProject.projectDir.resolve("extensions/proguard-rules.pro").toString())
-    }
-}
+include(":patches")
+include(":extensions:extension")
