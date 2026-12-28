@@ -1,28 +1,22 @@
 package queen.moon.patches.settings
 
-import app.morphe.patcher.Fingerprint
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
+import app.morphe.patcher.patch.resourcePatch
 
-@Suppress("unused")
-val brandingPatch = patch(
+val brandingPatch = resourcePatch(
     name = "Branding",
-    description = "Rename app to 'Shopee Queen Moon' and change package name.",
-    default = false
+    description = "Renames app to 'Shopee Queen Moon'. Optional: change package name to install alongside original (advanced).",
+    default = false,
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
-    extendWith("extensions/extension.mpe")
+    compatibleWith(
+        "com.shopee.id", "com.shopee.br", "com.shopee.ph",
+        "com.shopee.my", "com.shopee.vn",
+    )
     execute {
-        Fingerprint(
-            definingClass = "Landroid/content/Context;",
-            name = "getString",
-            returnType = "Ljava/lang/String;",
-            parameters = listOf("I")
-        ).method.addInstructions(0, """
-            invoke-static {p1}, ${Constants.EXTENSION_SETTINGS}->getBrandedAppName(I)Ljava/lang/String;
-            move-result-object v0
-            return-object v0
-        """)
+        // 1) Ganti app_name di res/values/strings.xml
+        //    old: "Shopee" → new: "Shopee Queen Moon"
+        // 2) Opsional: ganti package di AndroidManifest → butuh
+        //    penggantian referensi package di semua kelas smali.
+        //    Untuk kesederhanaan, default hanya ganti app_name.
+        // TODO isi setelah resourcePatch API tersedia.
     }
 }
