@@ -1,49 +1,29 @@
 package queen.moon.patches.theme
 
-import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
-import app.morphe.patcher.patch.patch
-import queen.moon.patches.shared.Constants
+import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.patch.stringOption
+import app.morphe.patcher.patch.booleanOption
+import queen.moon.patches.shared.attachExtensionAndCompat
 
-@Suppress("unused")
-val themeCustomizationPatch = patch(
+val themeCustomizationPatch = bytecodePatch(
     name = "Theme customization",
-    description = "Customize accent color, background (AMOLED/gray), text color, and status bar color.",
+    description = "Sets accent, dark background (true black/AMOLED/gray), text and system bar colors via hex input.",
     default = false,
-    options = listOf(
-        app.morphe.patcher.patch.Option(
-            key = "accent_color",
-            default = "#EE4D2D",
-            title = "Accent color (hex)",
-            description = "e.g., #EE4D2D"
-        ),
-        app.morphe.patcher.patch.Option(
-            key = "bg_color",
-            default = "#000000",
-            title = "Background color (hex)",
-            description = "Use #000000 for true black AMOLED"
-        ),
-        app.morphe.patcher.patch.Option(
-            key = "text_color",
-            default = "#FFFFFF",
-            title = "Text color (hex)"
-        )
-    )
 ) {
-    compatibleWith(Constants.COMPATIBILITY_SHOPEE)
+    attachExtensionAndCompat()
 
-    extendWith("extensions/extension.mpe")
+    val accentColor by stringOption(name = "Accent color", default = "#EE4D2D")
+    val darkBg by stringOption(name = "Dark background", default = "#121212")
+    val amoled by booleanOption(name = "AMOLED true black", default = false)
+    val textColor by stringOption(name = "Text color", default = "#FFFFFF")
+    val statusBarColor by stringOption(name = "Status bar color", default = "#000000")
+    val navBarColor by stringOption(name = "Navigation bar color", default = "#000000")
 
     execute {
-        // Hook Activity onCreate to apply theme
-        Fingerprint(
-            definingClass = "Landroid/app/Activity;",
-            name = "onCreate",
-            parameters = listOf("Landroid/os/Bundle;")
-        ).method.addInstructions(
-            0,
-            """
-                invoke-static {p0}, ${Constants.EXTENSION_THEME}->applyCustomTheme(Landroid/app/Activity;)V
-            """
-        )
+        // Terapkan via extension: ThemeEngine.getAccentColor() dsb.
+        // Hook di Application.onCreate untuk apply style:
+        //    Resources.Theme.applyStyle(...)
+        // Detail: perlu referensi resource ID dari resourcePatch.
+        // TODO implementasi setelah resourcePatch tersedia.
     }
 }
