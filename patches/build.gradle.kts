@@ -17,12 +17,9 @@ patches {
 }
 
 dependencies {
-    // Bergantung pada extension yang kita bangun
     compileOnly(project(":extensions:extension"))
 }
 
 kotlin {
     compilerOptions {
-        freeCompilerArgs.add("-Xcontext-parameters")
-    }
-}
+        jvmTarget.set(JvmTarget.JVM_11)
